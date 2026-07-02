@@ -1,0 +1,7 @@
+backend-express-crud-basic/node_modules
+backend-express-crud-basic/.env
+backend-express-crud-basic/uploads
+
+frontend-next-express-crud/node_modules
+frontend-next-express-crud/.next
+frontend-next-express-crud/.env.local
