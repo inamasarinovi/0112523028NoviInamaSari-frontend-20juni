@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import db from "../config/database";
 
-// READ ALL - dengan search, filter prodi, pagination, JOIN ke tabel prodi
+// GET semua mahasiswa + search + filter prodi + pagination + join prodi
 export const getAllMahasiswa = async (req: Request, res: Response) => {
   try {
     const search = String(req.query.search || "");
@@ -24,7 +24,9 @@ export const getAllMahasiswa = async (req: Request, res: Response) => {
     }
 
     const [countRows]: any = await db.query(
-      `SELECT COUNT(*) AS total FROM mahasiswa m ${where}`,
+      `SELECT COUNT(*) AS total
+       FROM mahasiswa m
+       ${where}`,
       params
     );
 
@@ -58,46 +60,12 @@ export const getAllMahasiswa = async (req: Request, res: Response) => {
       data: rows,
     });
   } catch (error) {
-    console.error(error);
+    console.error("Error getAllMahasiswa:", error);
     res.status(500).json({ message: "Terjadi kesalahan server" });
   }
 };
 
-// READ DETAIL
-export const getMahasiswaById = async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-
-    const [rows]: any = await db.query(
-      `SELECT
-        m.id,
-        m.nim,
-        m.nama,
-        m.angkatan,
-        m.foto,
-        p.id AS prodi_id,
-        p.nama_prodi
-      FROM mahasiswa m
-      JOIN prodi p ON m.prodi_id = p.id
-      WHERE m.id = ?`,
-      [id]
-    );
-
-    if (rows.length === 0) {
-      return res.status(404).json({ message: "Mahasiswa tidak ditemukan" });
-    }
-
-    res.json({
-      message: "Detail mahasiswa berhasil diambil",
-      data: rows[0],
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Terjadi kesalahan server" });
-  }
-};
-
-// CREATE - dengan upload foto
+// CREATE mahasiswa + upload foto
 export const createMahasiswa = async (req: Request, res: Response) => {
   try {
     const { nim, nama, prodi_id, angkatan } = req.body;
@@ -126,19 +94,44 @@ export const createMahasiswa = async (req: Request, res: Response) => {
 
     res.status(201).json({
       message: "Mahasiswa berhasil ditambahkan",
-      data: { id: result.insertId, nim, nama, prodi_id, angkatan, foto },
+      data: {
+        id: result.insertId,
+        nim,
+        nama,
+        prodi_id: Number(prodi_id),
+        angkatan: Number(angkatan),
+        foto,
+      },
     });
   } catch (error) {
-    console.error(error);
+    console.error("Error createMahasiswa:", error);
     res.status(500).json({ message: "Terjadi kesalahan server" });
   }
 };
 
-// UPDATE - dengan upload foto opsional
+// UPDATE mahasiswa + opsional update foto
 export const updateMahasiswa = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { nim, nama, prodi_id, angkatan } = req.body;
+
+    if (!nim || !nama || !prodi_id || !angkatan) {
+      return res.status(400).json({
+        message: "NIM, nama, prodi, dan angkatan wajib diisi",
+      });
+    }
+
+    // cek NIM bentrok dengan mahasiswa lain
+    const [existing]: any = await db.query(
+      "SELECT id FROM mahasiswa WHERE nim = ? AND id != ?",
+      [nim, id]
+    );
+
+    if (existing.length > 0) {
+      return res
+        .status(400)
+        .json({ message: "NIM sudah digunakan mahasiswa lain" });
+    }
 
     const fields = ["nim = ?", "nama = ?", "prodi_id = ?", "angkatan = ?"];
     const values: any[] = [nim, nama, Number(prodi_id), Number(angkatan)];
@@ -161,12 +154,12 @@ export const updateMahasiswa = async (req: Request, res: Response) => {
 
     res.json({ message: "Mahasiswa berhasil diperbarui" });
   } catch (error) {
-    console.error(error);
+    console.error("Error updateMahasiswa:", error);
     res.status(500).json({ message: "Terjadi kesalahan server" });
   }
 };
 
-// DELETE
+// DELETE mahasiswa
 export const deleteMahasiswa = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
@@ -182,7 +175,7 @@ export const deleteMahasiswa = async (req: Request, res: Response) => {
 
     res.json({ message: "Mahasiswa berhasil dihapus" });
   } catch (error) {
-    console.error(error);
+    console.error("Error deleteMahasiswa:", error);
     res.status(500).json({ message: "Terjadi kesalahan server" });
   }
 };
